@@ -12,6 +12,7 @@ Les données restent sur le téléphone. Rien n'est encore synchronisé entre le
 ## Lancer
 
 ```bash
+flutter upgrade   # Flutter 3.50 ou plus récent
 flutter pub get
 flutter run
 flutter test
