@@ -1,66 +1,46 @@
+import 'package:family_hub/app_router.dart';
+import 'package:family_hub/core/widgets/dialogs.dart';
+import 'package:family_hub/core/widgets/empty_state.dart';
+import 'package:family_hub/features/shopping/shopping_list_card.dart';
 import 'package:family_hub/features/shopping/shopping_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 class ShoppingScreen extends ConsumerWidget {
   const ShoppingScreen({super.key});
 
+  Future<void> _addList(BuildContext context, WidgetRef ref) async {
+    final title = await askName(context, title: 'Nouvelle liste');
+    if (title == null || !context.mounted) return;
+    final id = ref.read(shoppingProvider.notifier).addList(title);
+    context.go(AppRoutes.shoppingList(id));
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final shoppingLists = ref.watch(shoppingProvider);
+    final lists = ref.watch(shoppingProvider);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Courses'),
+      appBar: AppBar(title: const Text('Courses')),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _addList(context, ref),
+        icon: const Icon(Icons.add),
+        label: const Text('Nouvelle liste'),
       ),
-      body: ListView.builder(
-        itemCount: shoppingLists.length,
-        itemBuilder: (context, index) {
-          final list = shoppingLists[index];
-          return Card(
-            margin: const EdgeInsets.all(8.0),
-            child: ExpansionTile(
-              title: Text(list.title),
+      body: lists.isEmpty
+          ? const EmptyState(
+              icon: Icons.shopping_cart_outlined,
+              message:
+                  'Crée une première liste : supermarché, pharmacie, '
+                  'valises…',
+            )
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
               children: [
-                ...list.items.map((item) {
-                  return CheckboxListTile(
-                    title: Text(
-                      item.name,
-                      style: TextStyle(
-                        decoration: item.isCompleted
-                            ? TextDecoration.lineThrough
-                            : TextDecoration.none,
-                      ),
-                    ),
-                    value: item.isCompleted,
-                    onChanged: (_) {
-                      ref
-                          .read(shoppingProvider.notifier)
-                          .toggleItem(list.id, item.id);
-                    },
-                  );
-                }).toList(),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                  child: TextField(
-                    onSubmitted: (value) {
-                      if (value.isNotEmpty) {
-                        ref
-                            .read(shoppingProvider.notifier)
-                            .addItem(list.id, value);
-                      }
-                    },
-                    decoration: const InputDecoration(
-                      hintText: 'Ajouter un article...',
-                      border: InputBorder.none,
-                    ),
-                  ),
-                ),
+                for (final list in lists) ShoppingListCard(list: list),
               ],
             ),
-          );
-        },
-      ),
     );
   }
 }

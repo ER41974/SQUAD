@@ -11,17 +11,23 @@ class ShoppingItem extends Equatable {
   final String name;
   final bool isCompleted;
 
-  ShoppingItem copyWith({
-    String? id,
-    String? name,
-    bool? isCompleted,
-  }) {
-    return ShoppingItem(
-      id: id ?? this.id,
-      name: name ?? this.name,
-      isCompleted: isCompleted ?? this.isCompleted,
-    );
-  }
+  ShoppingItem copyWith({String? name, bool? isCompleted}) => ShoppingItem(
+    id: id,
+    name: name ?? this.name,
+    isCompleted: isCompleted ?? this.isCompleted,
+  );
+
+  Map<String, dynamic> toMap() => {
+    'id': id,
+    'name': name,
+    'isCompleted': isCompleted,
+  };
+
+  factory ShoppingItem.fromMap(Map<String, dynamic> map) => ShoppingItem(
+    id: map['id'] as String,
+    name: map['name'] as String,
+    isCompleted: map['isCompleted'] as bool,
+  );
 
   @override
   List<Object> get props => [id, name, isCompleted];
