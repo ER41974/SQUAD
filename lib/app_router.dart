@@ -1,132 +1,113 @@
+import 'package:family_hub/core/storage/collection_notifier.dart';
+import 'package:family_hub/features/albums/albums_screen.dart';
 import 'package:family_hub/features/dashboard/dashboard_screen.dart';
-import 'package:family_hub/features/dashboard/map_screen.dart';
-import 'package:family_hub/features/gallery/gallery_screen.dart';
+import 'package:family_hub/features/map/map_screen.dart';
+import 'package:family_hub/features/shopping/shopping_list_screen.dart';
 import 'package:family_hub/features/shopping/shopping_screen.dart';
-import 'package:family_hub/features/super_toiles/super_toiles_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-enum AppRoute {
-  dashboard,
-  map,
-  shopping,
-  gallery,
-  superToiles,
+abstract final class AppRoutes {
+  static const dashboard = '/dashboard';
+  static const shopping = '/shopping';
+  static const map = '/map';
+  static const albums = '/albums';
+
+  static String shoppingList(String id) => '$shopping/$id';
 }
 
-final GlobalKey<NavigatorState> _rootNavigatorKey =
-    GlobalKey<NavigatorState>(debugLabel: 'root');
-final GlobalKey<NavigatorState> _shellNavigatorKey =
-    GlobalKey<NavigatorState>(debugLabel: 'shell');
-
-final router = GoRouter(
-  navigatorKey: _rootNavigatorKey,
-  initialLocation: '/dashboard',
+GoRouter createRouter() => GoRouter(
+  initialLocation: AppRoutes.dashboard,
   routes: [
-    ShellRoute(
-      navigatorKey: _shellNavigatorKey,
-      builder: (context, state, child) {
-        return ScaffoldWithNavBar(child: child);
-      },
-      routes: [
-        GoRoute(
-          path: '/dashboard',
-          name: AppRoute.dashboard.name,
-          builder: (context, state) => const DashboardScreen(),
+    StatefulShellRoute.indexedStack(
+      builder: (_, _, shell) => _HomeShell(shell: shell),
+      branches: [
+        _branch(AppRoutes.dashboard, const DashboardScreen()),
+        _branch(
+          AppRoutes.shopping,
+          const ShoppingScreen(),
+          routes: [
+            GoRoute(
+              path: ':id',
+              builder: (_, state) =>
+                  ShoppingListScreen(listId: state.pathParameters['id']!),
+            ),
+          ],
         ),
-        GoRoute(
-          path: '/map',
-          name: AppRoute.map.name,
-          builder: (context, state) => const MapScreen(),
-        ),
-        GoRoute(
-          path: '/shopping',
-          name: AppRoute.shopping.name,
-          builder: (context, state) => const ShoppingScreen(),
-        ),
-        GoRoute(
-          path: '/gallery',
-          name: AppRoute.gallery.name,
-          builder: (context, state) => const GalleryScreen(),
-        ),
-        GoRoute(
-          path: '/super_toiles',
-          name: AppRoute.superToiles.name,
-          builder: (context, state) => const SuperToilesScreen(),
-        ),
+        _branch(AppRoutes.map, const MapScreen()),
+        _branch(AppRoutes.albums, const AlbumsScreen()),
       ],
     ),
   ],
 );
 
-class ScaffoldWithNavBar extends StatelessWidget {
-  const ScaffoldWithNavBar({
-    required this.child,
-    Key? key,
-  }) : super(key: key);
+StatefulShellBranch _branch(
+  String path,
+  Widget screen, {
+  List<RouteBase> routes = const [],
+}) => StatefulShellBranch(
+  routes: [GoRoute(path: path, builder: (_, _) => screen, routes: routes)],
+);
 
-  final Widget child;
+class _HomeShell extends ConsumerWidget {
+  const _HomeShell({required this.shell});
+
+  final StatefulNavigationShell shell;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final saveFailed = ref.watch(saveFailedProvider);
+    final scheme = Theme.of(context).colorScheme;
+
     return Scaffold(
-      body: child,
-      bottomNavigationBar: BottomNavigationBar(
-        items: const <BottomNavigationBarItem>[
-          BottomNavigationBarItem(
-            icon: Icon(Icons.dashboard),
-            label: 'Dashboard',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.map),
-            label: 'Map',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.shopping_cart),
-            label: 'Shopping',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.photo_album),
-            label: 'Gallery',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.security),
-            label: 'Super Toiles',
+      body: shell,
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (saveFailed)
+            Container(
+              width: double.infinity,
+              color: scheme.errorContainer,
+              padding: const EdgeInsets.all(12),
+              child: Text(
+                "La dernière modification n'est pas enregistrée. Libère de "
+                "l'espace sur le téléphone.",
+                style: TextStyle(color: scheme.onErrorContainer),
+              ),
+            ),
+          NavigationBar(
+            selectedIndex: shell.currentIndex,
+            // Un second appui sur l'onglet actif revient à son premier écran.
+            onDestinationSelected: (index) => shell.goBranch(
+              index,
+              initialLocation: index == shell.currentIndex,
+            ),
+            destinations: const [
+              NavigationDestination(
+                icon: Icon(Icons.home_outlined),
+                selectedIcon: Icon(Icons.home),
+                label: 'Accueil',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.shopping_cart_outlined),
+                selectedIcon: Icon(Icons.shopping_cart),
+                label: 'Courses',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.map_outlined),
+                selectedIcon: Icon(Icons.map),
+                label: 'Carte',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.photo_library_outlined),
+                selectedIcon: Icon(Icons.photo_library),
+                label: 'Albums',
+              ),
+            ],
           ),
         ],
-        currentIndex: _calculateSelectedIndex(context),
-        onTap: (int idx) => _onItemTapped(idx, context),
       ),
     );
-  }
-
-  int _calculateSelectedIndex(BuildContext context) {
-    final route = GoRouter.of(context).routerDelegate.currentConfiguration.routes.first.name;
-    if (route == AppRoute.dashboard.name) return 0;
-    if (route == AppRoute.map.name) return 1;
-    if (route == AppRoute.shopping.name) return 2;
-    if (route == AppRoute.gallery.name) return 3;
-    if (route == AppRoute.superToiles.name) return 4;
-    return 0;
-  }
-
-  void _onItemTapped(int index, BuildContext context) {
-    switch (index) {
-      case 0:
-        GoRouter.of(context).goNamed(AppRoute.dashboard.name);
-        break;
-      case 1:
-        GoRouter.of(context).goNamed(AppRoute.map.name);
-        break;
-      case 2:
-        GoRouter.of(context).goNamed(AppRoute.shopping.name);
-        break;
-      case 3:
-        GoRouter.of(context).goNamed(AppRoute.gallery.name);
-        break;
-      case 4:
-        GoRouter.of(context).goNamed(AppRoute.superToiles.name);
-        break;
-    }
   }
 }
